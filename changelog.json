@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "License: production use depends on good standing under any commercial agreement with the Licensor, and the license gains a termination clause with a 30-day cure period"
+				}
+			],
+			"date": "2026-12-09",
+			"version": "0.1.0-beta.3"
+		},
+		{
+			"changes": [
+				{
 					"detail": "createBrowserTracker (./browser) now keeps its queue in the tab's session storage when the page hides and sends it from the next page in the same tab, so a full page load or reload no longer drops the events queued since the last flush. The tab's session id is kept there too, so a reload stays one session. A new storage option on BrowserTrackerOptions takes any Web Storage-shaped store (TrackerStorage), or null to keep everything in memory; storage that is full or blocked falls back to memory. Left-over events are discarded if consent was withdrawn in between.",
 					"kind": "changed",
 					"summary": "Browser events queued before a full page load are sent by the next page instead of being lost",
