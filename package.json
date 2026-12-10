@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/insights",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.4",
   "description": "Product insights for AbsoluteJS applications: record what people do (on the server, and in the browser with consent) and read active people, weekly retention cohorts, activation funnels, feature usage and a per-person timeline. Drizzle-native, Postgres.",
   "repository": {
     "type": "git",
@@ -64,13 +64,13 @@
     "postgres"
   ],
   "peerDependencies": {
-    "drizzle-orm": ">=1.0.0-rc.4 <2"
+    "drizzle-orm": ">=1.0.0-rc.6 <2"
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.6.0",
     "@electric-sql/pglite": "0.3.14",
     "@types/bun": "1.3.14",
-    "drizzle-orm": "1.0.0-rc.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "prettier": "3.9.6",
     "typescript": "5.9.3"
   }
