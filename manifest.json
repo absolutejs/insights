@@ -1,0 +1,31 @@
+{
+  "contract": 2,
+  "identity": {
+    "name": "@absolutejs/insights",
+    "category": "analytics",
+    "tagline": "Record product usage and inspect user activity",
+    "description": "Product insights for AbsoluteJS applications: record what people do (on the server, and in the browser with consent) and read active people, weekly retention cohorts, activation funnels, feature usage and a per-person timeline. Drizzle-native, Postgres.",
+    "docsUrl": "https://github.com/absolutejs/insights"
+  },
+  "discovery": {
+    "intents": ["record product usage and inspect user activity"],
+    "keywords": ["analytics", "insights"]
+  },
+  "integration": {
+    "mode": "code-first",
+    "description": "Import @absolutejs/insights in application code. Additional entry points include ./drizzle, ./browser."
+  },
+  "settings": {
+    "type": "object",
+    "properties": {}
+  },
+  "wiring": [],
+  "requires": {
+    "peers": [
+      {
+        "name": "drizzle-orm",
+        "range": ">=1.0.0-rc.6 <2"
+      }
+    ]
+  }
+}
