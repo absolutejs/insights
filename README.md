@@ -76,3 +76,23 @@ keep the counts.
 ## License
 
 BSL 1.1 — see [LICENSE](./LICENSE).
+
+## Health checks
+
+`@absolutejs/insights/health` gives checks for `@absolutejs/health` (an
+optional peer):
+
+```ts
+import { createInsightsHealthChecks } from "@absolutejs/insights/health";
+
+createInsightsHealthChecks({ insights, staleAfterMs: 6 * 60 * 60_000 });
+```
+
+| Check               | Fails when                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `insights_store`    | Insights calls keep failing against Postgres. Missing tables or refused credentials fail at once.              |
+| `insights_activity` | With `insights`: no one has been recorded active for `staleAfterMs` (default 24 h) while `expected()` says so. |
+
+Every insights call records itself; an `InsightsInputError` (an event name
+that isn't lowercase-dotted, a missing actor id) doesn't count. Messages
+name methods and counts, never an actor, label or event.
