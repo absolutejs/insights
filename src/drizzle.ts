@@ -17,6 +17,7 @@ import {
   primaryKey,
   bigserial,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -36,6 +37,9 @@ export const insightEvents = pgTable(
     /** The application's own id for the person. */
     actor_id: varchar({ length: 128 }).notNull(),
     at: timestamp({ mode: "date", withTimezone: true }).notNull().defaultNow(),
+    /** The sender's id for the event (browser events carry one), so a
+     *  batch sent again after a lost reply isn't recorded twice. */
+    event_id: varchar({ length: 64 }),
     id: bigserial({ mode: "number" }).primaryKey(),
     /** Lowercase, dotted: `project.created`, `studio.preview.opened`. */
     name: varchar({ length: 80 }).notNull(),
@@ -54,6 +58,7 @@ export const insightEvents = pgTable(
     index("insight_events_actor_idx").on(table.actor_id, table.at),
     index("insight_events_name_idx").on(table.name, table.at),
     index("insight_events_at_idx").on(table.at),
+    uniqueIndex("insight_events_event_id_idx").on(table.event_id),
   ],
 );
 

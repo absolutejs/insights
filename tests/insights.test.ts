@@ -11,6 +11,7 @@ const SCHEMA = `
   CREATE TABLE insight_events (
     actor_id varchar(128) NOT NULL,
     at timestamptz NOT NULL DEFAULT now(),
+    event_id varchar(64) UNIQUE,
     id bigserial PRIMARY KEY,
     name varchar(80) NOT NULL,
     path varchar(512),

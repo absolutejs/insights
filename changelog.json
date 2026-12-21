@@ -5,6 +5,26 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Browser events are now retried rather than dropped. A batch whose transport rejects, returns a fetch Response that isn't ok, or returns an Eden Treaty result with an error goes back on the queue (at most 500 events) and is sent again after a flush interval. Each BrowserEvent carries a random id; pass it to track as eventId and an event already recorded is skipped, so a batch resent after a lost reply counts once (rollups included). track returns how many events were newly recorded. Migration: add insight_events.event_id varchar(64) with its unique index (insight_events_event_id_idx)",
+					"symbols": [
+						"BrowserEvent",
+						"BrowserTrackerOptions",
+						"createBrowserTracker",
+						"TrackInput",
+						"insightEvents",
+						"insightsDrizzleSchema",
+						"createInsights",
+						"Insights"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.1.0-beta.7"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A markActive whose write failed still remembered the person as counted for the day, so this process never counted them active again that day. A failed write is now forgotten and the next request tries again",
 					"symbols": [

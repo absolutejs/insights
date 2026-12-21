@@ -20,7 +20,8 @@ const memoryStorage = () => {
   };
 };
 
-const leftOver: BrowserEvent[] = [
+/* Queued by a version before events had ids. */
+const leftOver: Omit<BrowserEvent, "id">[] = [
   { at: 1, name: "page.viewed", path: "/portal/projects", sessionId: "tab-1" },
 ];
 
@@ -41,7 +42,9 @@ describe("between page loads", () => {
     await tracker.stop();
 
     expect(tracker.sessionId).toBe("tab-1");
-    expect(sent).toEqual([leftOver]);
+    expect(sent).toEqual([
+      leftOver.map((event) => ({ ...event, id: expect.any(String) })),
+    ]);
     expect(storage.items.has("absolute-insights-queue")).toBe(false);
   });
 
@@ -76,5 +79,49 @@ describe("between page loads", () => {
     await tracker.flush();
 
     expect(sent).toEqual([]);
+  });
+});
+
+describe("failed sends", () => {
+  test("a failed batch is kept with its ids and sent again after the interval", async () => {
+    const original = globalThis.window;
+    const originalDocument = globalThis.document;
+    const listeners = {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    globalThis.window = { ...listeners, location: { pathname: "/p" } } as never;
+    globalThis.document = { ...listeners, visibilityState: "visible" } as never;
+    const sent: BrowserEvent[][] = [];
+    let down = true;
+    const tracker = createBrowserTracker({
+      enabled: () => true,
+      flushIntervalMs: 20,
+      storage: null,
+      transport: async (batch) => {
+        sent.push(batch);
+        // An Eden Treaty result: a failed request resolves with an error.
+        return down
+          ? { data: null, error: { status: 503 } }
+          : { data: 1, error: null };
+      },
+    });
+    try {
+      tracker.track("deal.created");
+      await tracker.flush();
+      await tracker.flush(); // inside the interval: not resent yet
+      expect(sent).toHaveLength(1);
+      down = false;
+      await Bun.sleep(25);
+      await tracker.flush();
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.[0]?.id).toBe(sent[0]?.[0]?.id ?? "missing");
+      await tracker.flush();
+      expect(sent).toHaveLength(2);
+    } finally {
+      await tracker.stop().catch(() => undefined);
+      globalThis.window = original;
+      globalThis.document = originalDocument;
+    }
   });
 });

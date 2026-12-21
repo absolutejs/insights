@@ -12,6 +12,7 @@ import {
 const SCHEMA = `
   CREATE TABLE insight_events (
     actor_id varchar(128) NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+    event_id varchar(64) UNIQUE,
     id bigserial PRIMARY KEY, name varchar(80) NOT NULL, path varchar(512),
     properties jsonb NOT NULL DEFAULT '{}', session_id varchar(64),
     source varchar(16) NOT NULL DEFAULT 'server', surface varchar(40)
@@ -73,6 +74,22 @@ describe("insights health", () => {
         insights.track({ actorId: "a", name: "Not Dotted" }),
       ).rejects.toBeInstanceOf(InsightsInputError);
     expect(await run("insights_store")).toMatchObject({ status: "pass" });
+  });
+
+  test("an event id already recorded is skipped, rollups included", async () => {
+    const insights = createInsights({
+      db: drizzle({ client }),
+      now: () => NOW,
+    });
+    const batch = [
+      { actorId: "a", eventId: "e1", name: "deal.created" },
+      { actorId: "a", eventId: "e2", name: "deal.created" },
+    ];
+    expect(await insights.track(batch)).toBe(2);
+    expect(await insights.track(batch)).toBe(0);
+    const found = await insights.person("a");
+    expect(found?.person.eventCount).toBe(2);
+    expect(found?.events).toHaveLength(2);
   });
 
   test("missing tables fail the store at once", async () => {

@@ -40,6 +40,10 @@ export type TrackInput = {
   actorId: string;
   /** When it happened. Browser times are clamped to the server's clock. */
   at?: Date | number;
+  /** The sender's id for the event, at most 64 characters. An event whose
+   *  id is already recorded is skipped, so a retried batch counts once.
+   *  Pass the browser tracker's `id`. */
+  eventId?: string;
   name: string;
   path?: string;
   properties?: EventProperties;
@@ -256,6 +260,11 @@ export const createInsights = ({
         throw new InsightsInputError(
           "An event needs an actor id of at most 128 characters",
         );
+      if (
+        event.eventId !== undefined &&
+        (event.eventId.length === 0 || event.eventId.length > 64)
+      )
+        throw new InsightsInputError("An event id is 1 to 64 characters");
       const given = event.at === undefined ? time : (timeOf(event.at) ?? time);
       /* A browser's clock is not trusted; the server's own times are. */
       const untrusted = event.source === "browser";
@@ -268,6 +277,7 @@ export const createInsights = ({
       return {
         actor_id: event.actorId,
         at: new Date(at),
+        event_id: event.eventId ?? null,
         name: event.name,
         path: event.path?.slice(0, 512) ?? null,
         properties: cleanProperties(event.properties),
@@ -277,10 +287,16 @@ export const createInsights = ({
       };
     });
     if (events.length === 0) return 0;
-    await db.insert(insightEvents).values(events);
+    /* Only what was newly recorded counts toward the rollups: an event id
+     * seen before (a retried batch) is skipped. */
+    const recorded = await db
+      .insert(insightEvents)
+      .values(events)
+      .onConflictDoNothing({ target: insightEvents.event_id })
+      .returning({ actor_id: insightEvents.actor_id, at: insightEvents.at });
     const byActor = new Map<string, { at: Date; count: number }>();
     const days = new Map<string, { actorId: string; day: string }>();
-    for (const event of events) {
+    for (const event of recorded) {
       const current = byActor.get(event.actor_id);
       byActor.set(event.actor_id, {
         at: current && current.at > event.at ? current.at : event.at,
@@ -294,7 +310,7 @@ export const createInsights = ({
     );
     await touchDays([...days.values()]);
 
-    return events.length;
+    return recorded.length;
   };
 
   /** Names the person on screen and records when they signed up (retention
