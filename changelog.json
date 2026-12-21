@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "Health files a response the client calls invalid as \"invalid\" again: the classifier's word boundaries had been written as backspace characters, so that pattern never matched and such failures counted as generic errors"
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.1.0-beta.8"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Browser events are now retried rather than dropped. A batch whose transport rejects, returns a fetch Response that isn't ok, or returns an Eden Treaty result with an error goes back on the queue (at most 500 events) and is sent again after a flush interval. Each BrowserEvent carries a random id; pass it to track as eventId and an event already recorded is skipped, so a batch resent after a lost reply counts once (rollups included). track returns how many events were newly recorded. Migration: add insight_events.event_id varchar(64) with its unique index (insight_events_event_id_idx)",
 					"symbols": [
