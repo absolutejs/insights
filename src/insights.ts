@@ -7,6 +7,13 @@ import {
   type EventProperties,
   type EventSource,
 } from "./drizzle";
+import { recordInsightsCall } from "./healthLog";
+
+/** Thrown for input the caller got wrong (an event name that is not
+ *  lowercase-dotted, a missing actor id): not a store failure. */
+export class InsightsInputError extends Error {
+  override name = "InsightsInputError";
+}
 
 export type AnyPgDatabase = PgAsyncDatabase<any, any>;
 
@@ -222,8 +229,14 @@ export const createInsights = ({
     if (seen.size >= MEMO_LIMIT) seen.clear();
     seen.add(key);
     const at = new Date(time);
-    await touchActors([{ actorId, at, count: 0 }]);
-    await touchDays([{ actorId, day }]);
+    try {
+      await touchActors([{ actorId, at, count: 0 }]);
+      await touchDays([{ actorId, day }]);
+    } catch (error) {
+      /* Not written: let the next request try again today. */
+      seen.delete(key);
+      throw error;
+    }
 
     return true;
   };
@@ -236,9 +249,13 @@ export const createInsights = ({
     const time = now();
     const events = inputs.map((event) => {
       if (!NAME_PATTERN.test(event.name))
-        throw new Error(`Event name "${event.name}" is not lowercase-dotted`);
+        throw new InsightsInputError(
+          `Event name "${event.name}" is not lowercase-dotted`,
+        );
       if (event.actorId.length === 0 || event.actorId.length > 128)
-        throw new Error("An event needs an actor id of at most 128 characters");
+        throw new InsightsInputError(
+          "An event needs an actor id of at most 128 characters",
+        );
       const given = event.at === undefined ? time : (timeOf(event.at) ?? time);
       /* A browser's clock is not trusted; the server's own times are. */
       const untrusted = event.source === "browser";
@@ -426,7 +443,9 @@ export const createInsights = ({
     if (steps.length === 0) return [];
     for (const step of steps)
       if (!NAME_PATTERN.test(step))
-        throw new Error(`Funnel step "${step}" is not an event name`);
+        throw new InsightsInputError(
+          `Funnel step "${step}" is not an event name`,
+        );
     const days = clamp(options.days, DEFAULT_DAYS, MAX_DAYS);
     const within = clamp(options.withinDays, days, MAX_DAYS);
     const since = new Date(now() - days * DAY_MS);
@@ -631,18 +650,47 @@ export const createInsights = ({
     for (const key of seen) if (key.startsWith(`${actorId}:`)) seen.delete(key);
   };
 
+  /** When anyone was last active (tracked or marked), or null before
+   *  anyone was. Reads the indexed newest `last_seen_at`. */
+  const lastActivityAt = async () => {
+    const [row] = await db
+      .select({ at: insightActors.last_seen_at })
+      .from(insightActors)
+      .orderBy(desc(insightActors.last_seen_at))
+      .limit(1);
+
+    return row ? row.at.getTime() : null;
+  };
+
+  /* Every call is recorded for `@absolutejs/insights/health`; input the
+   * caller got wrong is not a store failure. */
+  const recorded =
+    <Args extends unknown[], Result>(
+      name: string,
+      call: (...args: Args) => Promise<Result>,
+    ) =>
+    (...args: Args) =>
+      recordInsightsCall(
+        "store",
+        name,
+        () => call(...args),
+        undefined,
+        (error) => error instanceof InsightsInputError,
+      );
+
   return {
-    activeSeries,
-    featureUsage,
-    forget,
-    funnel,
-    identify,
-    markActive,
-    people,
-    person,
-    purgeEventsBefore,
-    retention,
-    track,
+    activeSeries: recorded("activeSeries", activeSeries),
+    featureUsage: recorded("featureUsage", featureUsage),
+    forget: recorded("forget", forget),
+    funnel: recorded("funnel", funnel),
+    identify: recorded("identify", identify),
+    lastActivityAt: recorded("lastActivityAt", lastActivityAt),
+    markActive: recorded("markActive", markActive),
+    people: recorded("people", people),
+    person: recorded("person", person),
+    purgeEventsBefore: recorded("purgeEventsBefore", purgeEventsBefore),
+    retention: recorded("retention", retention),
+    track: recorded("track", track),
   };
 };
 

@@ -1,5 +1,6 @@
 export {
   createInsights,
+  InsightsInputError,
   type ActiveDay,
   type AnyPgDatabase,
   type CreateInsightsOptions,

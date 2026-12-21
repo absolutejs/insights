@@ -5,6 +5,30 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "A markActive whose write failed still remembered the person as counted for the day, so this process never counted them active again that day. A failed write is now forgotten and the next request tries again",
+					"symbols": [
+						"createInsights"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Health checks for @absolutejs/health at @absolutejs/insights/health: insights_store from every recorded call, and insights_activity, which fails when no one has been recorded active for staleAfterMs. Adds lastActivityAt() to read the newest activity, and InsightsInputError for input the caller got wrong (thrown where a plain Error was, so it doesn't count as a store failure)",
+					"symbols": [
+						"createInsightsHealthChecks",
+						"clearInsightsHealthLog",
+						"InsightsInputError",
+						"createInsights",
+						"Insights"
+					]
+				}
+			],
+			"date": "2026-12-21",
+			"version": "0.1.0-beta.6"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Expose a contract 2 package manifest for discovery by developers, agent catalogs and Doctor."
 				}
