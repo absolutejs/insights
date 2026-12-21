@@ -9,6 +9,9 @@
  * is the same session.
  */
 export type BrowserEvent = {
+  /** A random id: pass it to `track` as `eventId` so a batch sent again
+   *  after a lost reply is recorded once. */
+  id: string;
   at: number;
   name: string;
   path: string;
@@ -31,8 +34,10 @@ export type BrowserTrackerOptions = {
   /** Where the queue and the tab's session id survive a page load. The
    *  tab's `sessionStorage` by default; `null` keeps everything in memory. */
   storage?: TrackerStorage | null;
-  /** Delivers one batch (e.g. a typed client call). A failed batch is
-   *  dropped, not retried: these events are a sample, never a ledger. */
+  /** Delivers one batch (e.g. a typed client call). A rejection, a fetch
+   *  Response that isn't ok, or a result with an `error` (as Eden Treaty
+   *  returns) keeps the batch, which is sent again after a flush interval.
+   *  Each event carries an `id` so the server records it once. */
   transport: (events: BrowserEvent[]) => Promise<unknown>;
 };
 
@@ -60,6 +65,7 @@ const isEvent = (value: unknown): value is BrowserEvent => {
   const event = value as Record<string, unknown>;
 
   return (
+    typeof event.id === "string" &&
     typeof event.at === "number" &&
     typeof event.name === "string" &&
     typeof event.path === "string" &&
@@ -98,12 +104,32 @@ const restoreQueue = (storage: TrackerStorage | null) => {
   try {
     const parsed: unknown = JSON.parse(raw);
 
+    /* A queue saved before events had ids gets them now. */
     return Array.isArray(parsed)
-      ? parsed.filter(isEvent).slice(-MAX_QUEUE)
+      ? parsed
+          .map((value: unknown) =>
+            typeof value === "object" && value !== null && !("id" in value)
+              ? { ...value, id: crypto.randomUUID() }
+              : value,
+          )
+          .filter(isEvent)
+          .slice(-MAX_QUEUE)
       : [];
   } catch {
     return [];
   }
+};
+
+/* A transport resolves with whatever its client returns: a fetch Response
+ * that isn't ok, or an Eden Treaty result with an `error`, was not
+ * delivered, though neither throws. */
+const delivered = (result: unknown) => {
+  if (typeof result !== "object" || result === null) return true;
+  if (typeof Response !== "undefined" && result instanceof Response)
+    return result.ok;
+  return (
+    !("error" in result) || result.error === null || result.error === undefined
+  );
 };
 
 export const createBrowserTracker = ({
@@ -120,6 +146,7 @@ export const createBrowserTracker = ({
   let queue: BrowserEvent[] = restoreQueue(storage);
   if (!enabled()) queue = [];
   let timer: ReturnType<typeof setInterval> | null = null;
+  let retryAfter = 0;
 
   const flush = async () => {
     if (queue.length === 0) return;
@@ -128,9 +155,15 @@ export const createBrowserTracker = ({
 
       return;
     }
+    if (Date.now() < retryAfter) return;
     const batch = queue.slice(0, maxBatch);
     queue = queue.slice(maxBatch);
-    await transport(batch).catch(() => undefined);
+    const sent = await transport(batch).then(delivered, () => false);
+    if (sent) return;
+    /* Not delivered: put the batch back (oldest dropped past the cap) and
+     * wait a flush interval, so a full queue doesn't resend on every event. */
+    if (enabled()) queue = [...batch, ...queue].slice(-MAX_QUEUE);
+    retryAfter = Date.now() + flushIntervalMs;
   };
 
   /* The page is going away: keep what is queued for the next page in this
@@ -161,6 +194,7 @@ export const createBrowserTracker = ({
     if (typeof window === "undefined" || !enabled()) return;
     if (queue.length >= MAX_QUEUE) queue.shift();
     queue.push({
+      id: crypto.randomUUID(),
       at: Date.now(),
       name,
       path: window.location.pathname,

@@ -64,13 +64,32 @@ tracker.track("studio.preview.opened", { device: "mobile" });
 ```
 
 Nothing is queued or sent while `enabled()` is false. Batches flush every 10
-seconds, at 50 events, and when the tab is hidden; a failed batch is dropped.
+seconds, at 50 events, and when the tab is hidden. A batch that fails (a
+rejection, a response that isn't ok, or an Eden result with an `error`) goes
+back on the queue (at most 500 events) and is sent again after a flush
+interval. Each event has an `id`: pass it to `track` as `eventId`, and an
+event already recorded is skipped, so a batch resent after a lost reply
+counts once:
+
+```ts
+app.post("/api/insights/events", ({ body, user }) =>
+  insights.track(
+    body.events.map((event) => ({
+      ...event,
+      actorId: user.id,
+      eventId: event.id,
+      source: "browser",
+    })),
+  ),
+);
+```
 
 ## Tables
 
 `insight_events`, `insight_actors` and `insight_daily_actives`
 (Drizzle tables, also from `@absolutejs/insights/drizzle`). Register them
-with your migrations. `purgeEventsBefore(date)` trims old events; the rollups
+with your migrations (0.1.0-beta.7 adds `insight_events.event_id` and its
+unique index). `purgeEventsBefore(date)` trims old events; the rollups
 keep the counts.
 
 ## License
