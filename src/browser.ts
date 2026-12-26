@@ -37,6 +37,8 @@ export type BrowserTrackerOptions = {
   /** Delivers one batch (e.g. a typed client call). A rejection, a fetch
    *  Response that isn't ok, or a result with an `error` (as Eden Treaty
    *  returns) keeps the batch, which is sent again after a flush interval.
+   *  A refusal that would only repeat (a 4xx `status` on any of those,
+   *  other than 408, 425 and 429) drops the batch instead.
    *  Each event carries an `id` so the server records it once. */
   transport: (events: BrowserEvent[]) => Promise<unknown>;
 };
@@ -132,6 +134,32 @@ const delivered = (result: unknown) => {
   );
 };
 
+/* Refusals that pass: a timeout, a request sent too early, too many. */
+const PASSING_REFUSALS = [408, 425, 429];
+const statusOf = (value: unknown) => {
+  if (typeof value !== "object" || value === null) return undefined;
+  const status: unknown = Reflect.get(value, "status");
+
+  return typeof status === "number" ? status : undefined;
+};
+/* The server read the batch and said no (4xx): it would say no again, and
+ * resending would hold back every later event. The answer is a Response, an
+ * Eden result's `error`, or an error thrown with a `status`. */
+const refusedForGood = (answer: unknown) => {
+  const inner =
+    typeof answer === "object" && answer !== null
+      ? statusOf(Reflect.get(answer, "error"))
+      : undefined;
+  const status = inner ?? statusOf(answer);
+
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    !PASSING_REFUSALS.includes(status)
+  );
+};
+
 export const createBrowserTracker = ({
   enabled,
   flushIntervalMs = DEFAULT_FLUSH_MS,
@@ -158,8 +186,11 @@ export const createBrowserTracker = ({
     if (Date.now() < retryAfter) return;
     const batch = queue.slice(0, maxBatch);
     queue = queue.slice(maxBatch);
-    const sent = await transport(batch).then(delivered, () => false);
-    if (sent) return;
+    const settled = await transport(batch).then(
+      (answer) => delivered(answer) || refusedForGood(answer),
+      refusedForGood,
+    );
+    if (settled) return;
     /* Not delivered: put the batch back (oldest dropped past the cap) and
      * wait a flush interval, so a full queue doesn't resend on every event. */
     if (enabled()) queue = [...batch, ...queue].slice(-MAX_QUEUE);

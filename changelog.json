@@ -6,6 +6,20 @@
 			"changes": [
 				{
 					"kind": "fixed",
+					"summary": "A batch the server refuses for good (a 4xx `status` other than 408, 425 and 429) is dropped instead of being sent again forever ahead of every later event",
+					"symbols": [
+						"createBrowserTracker",
+						"BrowserTrackerOptions"
+					]
+				}
+			],
+			"date": "2026-12-26",
+			"version": "0.1.0-beta.9"
+		},
+		{
+			"changes": [
+				{
+					"kind": "fixed",
 					"summary": "Health files a response the client calls invalid as \"invalid\" again: the classifier's word boundaries had been written as backspace characters, so that pattern never matched and such failures counted as generic errors"
 				}
 			],
