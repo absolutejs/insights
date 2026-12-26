@@ -69,7 +69,9 @@ rejection, a response that isn't ok, or an Eden result with an `error`) goes
 back on the queue (at most 500 events) and is sent again after a flush
 interval. Each event has an `id`: pass it to `track` as `eventId`, and an
 event already recorded is skipped, so a batch resent after a lost reply
-counts once:
+counts once. A refusal that would only repeat (a 4xx `status`, other than 408, 425
+and 429) drops the batch, so answer 4xx for events you will never accept and 5xx
+for a store that is down:
 
 ```ts
 app.post("/api/insights/events", ({ body, user }) =>

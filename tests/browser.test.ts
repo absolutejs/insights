@@ -83,6 +83,63 @@ describe("between page loads", () => {
 });
 
 describe("failed sends", () => {
+  test("a batch refused for good is dropped and the next one goes; a passing refusal is retried", async () => {
+    const original = globalThis.window;
+    const originalDocument = globalThis.document;
+    const listeners = {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    globalThis.window = { ...listeners, location: { pathname: "/p" } } as never;
+    globalThis.document = { ...listeners, visibilityState: "visible" } as never;
+    const namesSent = async (answer: () => unknown) => {
+      const names: string[][] = [];
+      const tracker = createBrowserTracker({
+        enabled: () => true,
+        flushIntervalMs: 0,
+        storage: null,
+        transport: async (batch) => {
+          names.push(batch.map(({ name }) => name));
+
+          return names.length === 1 ? answer() : { data: 1, error: null };
+        },
+      });
+      tracker.track("first");
+      await tracker.flush();
+      tracker.track("second");
+      await tracker.flush();
+      await tracker.stop();
+
+      return names;
+    };
+    const thrown = (status?: number) => () => {
+      throw Object.assign(new Error("no"), status ? { status } : {});
+    };
+    try {
+      for (const status of [400, 401, 403, 422])
+        for (const answer of [
+          () => ({ data: null, error: { status }, status }),
+          () => new Response(null, { status }),
+          thrown(status),
+        ])
+          expect(await namesSent(answer)).toEqual([["first"], ["second"]]);
+      for (const answer of [
+        ...[408, 425, 429, 500, 503].flatMap((status) => [
+          () => ({ data: null, error: { status }, status }),
+          () => new Response(null, { status }),
+          thrown(status),
+        ]),
+        thrown(),
+      ])
+        expect(await namesSent(answer)).toEqual([
+          ["first"],
+          ["first", "second"],
+        ]);
+    } finally {
+      globalThis.window = original;
+      globalThis.document = originalDocument;
+    }
+  });
   test("a failed batch is kept with its ids and sent again after the interval", async () => {
     const original = globalThis.window;
     const originalDocument = globalThis.document;
