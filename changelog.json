@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline insights diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.1.0-beta.10"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A batch the server refuses for good (a 4xx `status` other than 408, 425 and 429) is dropped instead of being sent again forever ahead of every later event",
 					"symbols": [
