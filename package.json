@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/insights",
-  "version": "0.1.0-beta.9",
+  "version": "0.1.0-beta.10",
   "description": "Product insights for AbsoluteJS applications: record what people do (on the server, and in the browser with consent) and read active people, weekly retention cohorts, activation funnels, feature usage and a per-person timeline. Drizzle-native, Postgres.",
   "repository": {
     "type": "git",
@@ -42,7 +42,8 @@
       "import": "./manifest.mjs",
       "default": "./manifest.mjs"
     },
-    "./manifest.json": "./manifest.json"
+    "./manifest.json": "./manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "publishConfig": {
     "access": "public"
@@ -55,7 +56,8 @@
     "dist",
     "manifest.json",
     "manifest.mjs",
-    "manifest.d.mts"
+    "manifest.d.mts",
+    "diagnostics.mjs"
   ],
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts src/health.ts src/drizzle.ts src/browser.ts --outdir dist --root ./src --sourcemap --target=bun --external @absolutejs/health --external drizzle-orm --external 'drizzle-orm/*' && tsc --project tsconfig.build.json",
@@ -91,7 +93,9 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   },
   "peerDependenciesMeta": {
     "@absolutejs/health": {
